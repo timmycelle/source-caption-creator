@@ -29,7 +29,13 @@ def convert(game: str, json: dict, filetype: str, captiontype: str):
             value = value.replace(f"${r"{"}{variable}{r"}"}", json["variables"][variable])
         return value
 
-    for lang in json["data"][captiontype]:
+    languages: list[str] = []
+    for lang in json["data"][captiontype]: languages.append(lang)
+    if "blacklist_languages" in json:
+        blacklist = json["blacklist_languages"]
+        for lang in blacklist:
+            if lang != "shared": languages.remove(lang)
+    for lang in languages:
         if lang == "shared": continue # ignore "shared" dict
 
         p_txt = os.path.join(game, "resource", f"{captiontype}_{lang}.txt")
@@ -52,10 +58,16 @@ def convert(game: str, json: dict, filetype: str, captiontype: str):
                 merge(line_data, cat_data["lines"][line])
                 line_data.pop("lines", None)
 
-                key = f"{cat}.{line}"
+                key: str
+                keyformat = r"%cat.%line"
+                if "keyformat" in line_data:
+                    keyformat = str(line_data["keyformat"])
+                if keyformat:
+                    key = keyformat
+                    key = key.replace(r"%cat", cat)
+                    key = key.replace(r"%line", line)
+                if not key: return
 
-                if "nocatinkey" in line_data: # removes "<category>." prefix
-                    if bool(line_data["nocatinkey"]): key = line
                 txt = "" # actual message of the caption
                 if "txt" in line_data:
                     txt = variable(str(line_data["txt"]))
